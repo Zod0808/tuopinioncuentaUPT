@@ -32,7 +32,8 @@ def norm(s):
 # ─── VALIDEZ ─────────────────────────────────────────────────────────────────
 def calcular_validez(encuestados, no_encuestados, ciclo):
     total = encuestados + no_encuestados
-    if encuestados < 3:
+    # Mínimo propio: con 5 o menos encuestados la sección no es representativa
+    if encuestados < 6:
         return 'No válido'
     if total <= 0:
         return 'No válido'
@@ -182,6 +183,10 @@ def parse_file(filepath, ciclo):
                 ae02 = round((float(clean[7]) if clean[7] else 0) * factor, 2)
                 ae03 = round((float(clean[8]) if clean[8] else 0) * factor, 2)
                 ae04 = round((float(clean[9]) if clean[9] else 0) * factor, 2)
+                # La intranet de FACSA entrega una NOTA que no coincide con el
+                # promedio de sus AE (~85%); la nota oficial es el promedio de AE.
+                if ae01 and ae02 and ae03 and ae04:
+                    nota = round((ae01 + ae02 + ae03 + ae04) / 4, 2)
                 rows_out.append({
                     'docente': clean[0],
                     'curso':   clean[2],

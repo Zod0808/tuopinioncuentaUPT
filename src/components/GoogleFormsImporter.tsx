@@ -4,6 +4,7 @@ import { FileSpreadsheet, CheckCircle, AlertCircle, X, Calendar, Upload } from '
 import readXlsxFile from 'read-excel-file';
 import { EvaluacionData } from '../types';
 import { procesarGoogleForms, esFormatoGoogleForms } from '../services/googleFormsService';
+import { QUORUM_MINIMO_ENCUESTADOS } from '../config/universityStructure';
 
 const TODOS_LOS_CICLOS = [
   '2018-I','2018-II','2019-I','2019-II',
@@ -122,7 +123,7 @@ export default function GoogleFormsImporter({ onDataImport, cicloActual, ciclosD
           <div className="import-confirm-stats">
             <span className="confirm-stat"><strong>{pendingImport.stats.totalRespuestas}</strong> respuestas procesadas</span>
             <span className="confirm-stat"><strong>{pendingImport.stats.totalDocentes}</strong> docentes encontrados</span>
-            <span className="confirm-stat" style={{ color: '#1a7f37' }}><strong>{pendingImport.stats.validos}</strong> válidos (n≥3)</span>
+            <span className="confirm-stat" style={{ color: '#1a7f37' }}><strong>{pendingImport.stats.validos}</strong> válidos (n≥{QUORUM_MINIMO_ENCUESTADOS})</span>
             {pendingImport.stats.noValidos > 0 && (
               <span className="confirm-stat" style={{ color: '#c0392b' }}><strong>{pendingImport.stats.noValidos}</strong> no válidos</span>
             )}

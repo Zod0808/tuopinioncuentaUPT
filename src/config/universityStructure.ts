@@ -266,12 +266,57 @@ export function umbralParticipacionPorSeccion(totalMatriculadosSeccion: number):
 }
 
 /**
- * Quórum estadístico mínimo (salvaguarda propia, más estricta que el reglamento):
- * con n < 3, una sola respuesta puede mover la nota de 20 a 0 y la desviación
- * estándar es indeterminable. Secciones que cumplen el % del Art. 23 pero
- * tienen menos de 3 encuestados se marcan como "Sub-Quórum" (informativo).
+ * Mínimo de estudiantes encuestados para que una sección sea "Válido"
+ * (salvaguarda propia, más estricta que el % del Art. 23): con 5 o menos
+ * respuestas una sola opinión mueve la nota de forma desproporcionada y la
+ * sección no es representativa. Toda sección con menos de este número de
+ * encuestados se considera "No válido", sin importar lo que diga la fuente.
  */
-export const QUORUM_MINIMO_ENCUESTADOS = 3;
+export const QUORUM_MINIMO_ENCUESTADOS = 6;
+
+/** Promedio simple de los 4 aspectos evaluados, redondeado a 2 decimales. */
+export function promedioAE(d: { ae01: number; ae02: number; ae03: number; ae04: number }): number {
+  return Math.round(((d.ae01 + d.ae02 + d.ae03 + d.ae04) / 4) * 100) / 100;
+}
+
+/** Tolerancia de redondeo al comparar la nota con el promedio de AE. */
+const TOLERANCIA_NOTA_AE = 0.05;
+
+/**
+ * Corrige inconsistencias de los registros cargados o importados:
+ *
+ *  - Nota: debe ser el promedio de AE-01..AE-04. La intranet entrega para
+ *    FACSA (Medicina, Odontología, Laboratorio, Terapia) una nota ≈ 85% del
+ *    promedio de sus propios AE; se recalcula desde los AE.
+ *  - Validez: secciones con menos de `QUORUM_MINIMO_ENCUESTADOS` encuestados
+ *    pasan a "No válido" (antes Google Forms las validaba desde 3).
+ *  - Ciclo: si falta, se asigna el del conjunto para que la calificación use
+ *    la escala correcta (evita etiquetas legacy como "Bueno" en 2026-II).
+ *  - Calificación: se recalcula con la nota y el ciclo resultantes.
+ */
+export function normalizarEvaluacion<T extends {
+  ciclo?: string; nota: number; ae01: number; ae02: number; ae03: number; ae04: number;
+  encuestados: number; validez: 'Válido' | 'No válido'; calificacion: Calificacion;
+}>(d: T, cicloPorDefecto?: string): T {
+  const ciclo = d.ciclo || cicloPorDefecto;
+  let nota = d.nota;
+  const tieneAE = d.ae01 > 0 && d.ae02 > 0 && d.ae03 > 0 && d.ae04 > 0;
+  if (tieneAE) {
+    const prom = promedioAE(d);
+    if (Math.abs(nota - prom) > TOLERANCIA_NOTA_AE) nota = prom;
+  }
+  const validez = d.validez === 'Válido' && d.encuestados >= QUORUM_MINIMO_ENCUESTADOS
+    ? 'Válido' as const : 'No válido' as const;
+  const calificacion = nota > 0 ? calcularCalificacion(nota, ciclo) : d.calificacion;
+  if (nota === d.nota && validez === d.validez && ciclo === d.ciclo && calificacion === d.calificacion) return d;
+  return { ...d, ciclo, nota, validez, calificacion };
+}
+
+export function normalizarEvaluaciones<T extends Parameters<typeof normalizarEvaluacion>[0]>(
+  datos: T[], cicloPorDefecto?: string,
+): T[] {
+  return datos.map(d => normalizarEvaluacion(d, cicloPorDefecto));
+}
 
 export function clasificar2026(nota: number): Calificacion2026 {
   if (nota >= 18.0) return 'EXCELENTE';

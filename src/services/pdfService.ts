@@ -782,7 +782,16 @@ function colorPorCalificacion(calStr: string): [number, number, number] {
   return [113, 128, 150]; // N/A, No Aplica, Sin Evaluar → gris
 }
 
-function cabeceraReporte(doc: jsPDF, facultad: string, titulo: string, subtitulo: string): number {
+/** Ciclo predominante de los registros (o PERIODO_ACADEMICO si no traen ciclo). */
+function cicloDeDatos(datos: EvaluacionData[]): string {
+  const conteo = new Map<string, number>();
+  for (const d of datos) if (d.ciclo) conteo.set(d.ciclo, (conteo.get(d.ciclo) ?? 0) + 1);
+  let mejor = PERIODO_ACADEMICO, max = 0;
+  conteo.forEach((n, c) => { if (n > max) { mejor = c; max = n; } });
+  return mejor;
+}
+
+function cabeceraReporte(doc: jsPDF, facultad: string, titulo: string, subtitulo: string, ciclo: string = PERIODO_ACADEMICO): number {
   const pw = doc.internal.pageSize.getWidth();
   let y = 12;
   doc.setFontSize(14).setFont('helvetica', 'bold').setTextColor(...AZUL_UPT);
@@ -792,7 +801,7 @@ function cabeceraReporte(doc: jsPDF, facultad: string, titulo: string, subtitulo
   const nombreFac = nombreFacultadPdf(facultad);
   doc.text(nombreFac, pw / 2, y, { align: 'center' });
   y += 5;
-  doc.text(`Proceso de Encuestas "Tu Opinión Cuenta ${PERIODO_ACADEMICO}"`, pw / 2, y, { align: 'center' });
+  doc.text(`Proceso de Encuestas "Tu Opinión Cuenta ${ciclo}"`, pw / 2, y, { align: 'center' });
   y += 8;
   doc.setFontSize(13).setFont('helvetica', 'bold').setTextColor(...AZUL_UPT);
   doc.text(titulo, pw / 2, y, { align: 'center' });
@@ -904,7 +913,7 @@ async function _buildReporteI(
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
-  let y = cabeceraReporte(doc, facultad, 'Reporte I: Evaluación General por Docente', carrera || 'Todas las Carreras');
+  let y = cabeceraReporte(doc, facultad, 'Reporte I: Evaluación General por Docente', carrera || 'Todas las Carreras', cicloDeDatos(datos));
 
   // KPI cards
   y = dibujarKPIsPdf(doc, y, margin, [
@@ -1015,7 +1024,7 @@ async function _buildReporteII(
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
-  let y = cabeceraReporte(doc, facultad, 'Reporte II: Docentes con Calificación Insatisfactoria', carrera || 'Todas las Carreras');
+  let y = cabeceraReporte(doc, facultad, 'Reporte II: Docentes con Calificación Insatisfactoria', carrera || 'Todas las Carreras', cicloDeDatos(datos));
 
   // KPI cards
   y = dibujarKPIsPdf(doc, y, margin, [
@@ -1128,7 +1137,7 @@ export async function generarPDFReporteIII(
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
-  let y = cabeceraReporte(doc, facultad, 'Reporte III: Criterios de Evaluación por Carrera', '');
+  let y = cabeceraReporte(doc, facultad, 'Reporte III: Criterios de Evaluación por Carrera', '', cicloDeDatos(datos));
   const pw = doc.internal.pageSize.getWidth();
 
   const body = carreras.map(c => {
@@ -1183,7 +1192,7 @@ async function _buildReporteIV(
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
-  let y = cabeceraReporte(doc, facultad, 'Reporte IV: Distribución Porcentual del Juicio de Valor', '');
+  let y = cabeceraReporte(doc, facultad, 'Reporte IV: Distribución Porcentual del Juicio de Valor', '', cicloDeDatos(datos));
   const pw = doc.internal.pageSize.getWidth();
 
   const body = carreras.map(c => {
@@ -1266,7 +1275,7 @@ async function _buildReporteV(
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
-  let y = cabeceraReporte(doc, facultad, 'Reporte V: Estudiantes Encuestados por Carrera', '');
+  let y = cabeceraReporte(doc, facultad, 'Reporte V: Estudiantes Encuestados por Carrera', '', cicloDeDatos(datos));
   const pw = doc.internal.pageSize.getWidth();
   const labelTotal = `TOTAL — ${nombreFacultadPdf(facultad)}`;
 
@@ -1362,7 +1371,7 @@ export async function generarPDFReporteVI(
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
-  let y = cabeceraReporte(doc, facultad, 'Reporte VI: Encuestas Totales por Carrera', '');
+  let y = cabeceraReporte(doc, facultad, 'Reporte VI: Encuestas Totales por Carrera', '', cicloDeDatos(datos));
   const pw = doc.internal.pageSize.getWidth();
   const labelTotal6 = `TOTAL — ${nombreFacultadPdf(facultad)}`;
 
