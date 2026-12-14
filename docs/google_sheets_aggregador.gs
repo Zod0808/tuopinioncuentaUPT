@@ -19,24 +19,26 @@
  *   Col D+: Ciclo (puede ser varias columnas si el form usa branching)
  *   ...  : ¿Qué asignatura deseas evaluar?
  *   ...  : Selecciona el docente que deseas evaluar
- *   Q1-Q2: AE-01 (Responsabilidad y planificación)
- *   Q3-Q6: AE-02 (Dominio metodológico y de contenidos)
- *   Q7-Q8: AE-03 (Evaluación del aprendizaje)
- *   Q9-Q10: AE-04 (Relaciones humanas y clima de aula)
+ *   Indicadores según Anexo 05 de la Res. 245-2026-UPT-CU:
+ *   Q1, Q2        : AE-01 (Responsabilidad y planificación)
+ *   Q3, Q4, Q6, Q7: AE-02 (Estrategias didácticas y uso de tecnología)
+ *   Q8, Q9        : AE-03 (Evaluación y retroalimentación)
+ *   Q5, Q10       : AE-04 (Clima del aula, participación y relaciones humanas)
  * ============================================================================
  */
 
 // Mapeo de preguntas Likert a áreas de evaluación
 // Ajusta si cambiaron el orden de preguntas en el formulario.
+// Debe coincidir con AE_PREGUNTAS de src/services/googleFormsService.ts.
 const AE_CONFIG = {
-  'AE-01': [1, 2],        // Q1, Q2 → Responsabilidad y planificación
-  'AE-02': [3, 4, 5, 6],  // Q3-Q6 → Dominio metodológico
-  'AE-03': [7, 8],        // Q7, Q8 → Evaluación del aprendizaje
-  'AE-04': [9, 10],       // Q9, Q10 → Relaciones humanas
+  'AE-01': [1, 2],        // Responsabilidad y planificación
+  'AE-02': [3, 4, 6, 7],  // Estrategias didácticas y uso de tecnología
+  'AE-03': [8, 9],        // Evaluación y retroalimentación
+  'AE-04': [5, 10],       // Clima del aula, participación y relaciones humanas
 };
 
 const CICLO_IMPORTACION = '2026-II';  // ← Cambia si necesitas otro ciclo
-const QUORUM_MINIMO     = 3;          // Mínimo de encuestados para validez
+const QUORUM_MINIMO     = 6;          // Mínimo de encuestados para validez (igual que la app)
 
 function generarExcelParaWeb() {
   const ss      = SpreadsheetApp.getActiveSpreadsheet();

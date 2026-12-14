@@ -4,7 +4,7 @@ import { FileSpreadsheet, CheckCircle, AlertCircle, X, Calendar, Upload } from '
 import readXlsxFile from 'read-excel-file';
 import { EvaluacionData } from '../types';
 import { procesarGoogleForms, esFormatoGoogleForms } from '../services/googleFormsService';
-import { QUORUM_MINIMO_ENCUESTADOS } from '../config/universityStructure';
+import { QUORUM_MINIMO_ENCUESTADOS, claveDocente } from '../config/universityStructure';
 
 const TODOS_LOS_CICLOS = [
   '2018-I','2018-II','2019-I','2019-II',
@@ -63,7 +63,7 @@ export default function GoogleFormsImporter({ onDataImport, cicloActual, ciclosD
       }
 
       // Calcular cuántos registros existentes serán reemplazados
-      const key = (d: EvaluacionData) => `${d.docente}||${d.curso}`.toLowerCase().trim();
+      const key = (d: EvaluacionData) => `${claveDocente(d.docente)}||${d.curso}||${d.seccion}`.toLowerCase().trim();
       const incomingKeys = new Set(data.map(key));
       const reemplazados = datosExistentes.filter(d => incomingKeys.has(key(d))).length;
       const nuevos = data.length - reemplazados;
