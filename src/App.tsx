@@ -21,7 +21,7 @@ import {
   loadPublicReport,
   getPublicCiclos,
 } from './services/supabaseService';
-import { getCicloFromDate, normalizarCarreras } from './config/universityStructure';
+import { getCicloFromDate, normalizarCarreras, normalizarEvaluaciones } from './config/universityStructure';
 import './App.css';
 
 const CICLO_DEFAULT = getCicloFromDate();
@@ -137,7 +137,7 @@ function App() {
       const local = localStorage.getItem(LS_KEY(ciclo));
       if (local) {
         const parsed = JSON.parse(local);
-        setDatos(Array.isArray(parsed) ? normalizarCarreras(parsed) : []);
+        setDatos(Array.isArray(parsed) ? normalizarEvaluaciones(normalizarCarreras(parsed), ciclo) : []);
       } else {
         setDatos([]);
       }
@@ -231,12 +231,12 @@ function App() {
         await saveEvaluacionData(cicloActual, datos);
       }
       const existingData = currentUser ? (await loadEvaluacionData(ciclo) || []) : [];
-      const merged = upsert(existingData, newData);
+      const merged = upsert(existingData, normalizarEvaluaciones(newData, ciclo));
       setCicloActual(ciclo);
       setDatos(merged);
       localStorage.setItem(LS_KEY(ciclo), JSON.stringify(merged));
     } else {
-      setDatos(prev => upsert(prev, newData));
+      setDatos(prev => upsert(prev, normalizarEvaluaciones(newData, ciclo)));
     }
   };
 

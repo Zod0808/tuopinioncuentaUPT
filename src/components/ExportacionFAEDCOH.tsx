@@ -5,7 +5,7 @@ import {
 } from 'chart.js';
 import { Download, FileSpreadsheet, FileText, Filter, AlertTriangle } from 'lucide-react';
 import { EvaluacionData } from '../types';
-import { calcularCalificacion, FACULTADES, ORDEN_FACULTADES, umbralParticipacionPorSeccion, esNuevoReglamento, PERIODO_ACADEMICO } from '../config/universityStructure';
+import { calcularCalificacion, FACULTADES, ORDEN_FACULTADES, umbralParticipacionPorSeccion, esNuevoReglamento, PERIODO_ACADEMICO, QUORUM_MINIMO_ENCUESTADOS } from '../config/universityStructure';
 import { esValidoParaReporte } from '../services/reportCalculations';
 import {
   exportarReporteI, exportarReporteII, exportarReporteIII,
@@ -447,8 +447,8 @@ export default function ExportacionReportes({ datos, cicloActual }: Props) {
       {/* ── Alerta Reporte II ── */}
       {reporteActivo === 'II' && (() => {
         const insatisfactorios = base.filter(d => esValidoParaReporte(d) && d.nota <= 10.9);
-        const conQuorum = insatisfactorios.filter(d => d.encuestados >= 3);
-        const sinQuorum = insatisfactorios.filter(d => d.encuestados < 3);
+        const conQuorum = insatisfactorios.filter(d => d.encuestados >= QUORUM_MINIMO_ENCUESTADOS);
+        const sinQuorum = insatisfactorios.filter(d => d.encuestados < QUORUM_MINIMO_ENCUESTADOS);
         const muestraInsuf = conQuorum.filter(d => {
           const total = d.encuestados + d.noEncuestados;
           return total > 0 && d.encuestados / total < 0.15;
@@ -458,9 +458,9 @@ export default function ExportacionReportes({ datos, cicloActual }: Props) {
             <AlertTriangle size={16} color="#c53030" />
             <span>
               Filtra secciones con <strong>nota ≤ 10.9</strong>, <strong>validez = Válido</strong> y <strong>encuestados &gt; 0</strong>.
-              Detectados: <strong>{conQuorum.length}</strong> registro(s) con quórum mínimo (n≥3).
+              Detectados: <strong>{conQuorum.length}</strong> registro(s) con quórum mínimo (n≥{QUORUM_MINIMO_ENCUESTADOS}).
               {sinQuorum.length > 0 && (
-                <> — <strong style={{ color: '#6B21A8' }}>{sinQuorum.length} excluidas por sub-quórum (&lt;3 encuestados)</strong>: sin representatividad estadística, en hoja separada.</>
+                <> — <strong style={{ color: '#6B21A8' }}>{sinQuorum.length} excluidas por sub-quórum (&lt;{QUORUM_MINIMO_ENCUESTADOS} encuestados)</strong>: sin representatividad estadística, en hoja separada.</>
               )}
               {muestraInsuf.length > 0 && (
                 <> — <strong style={{ color: '#c05621' }}>{muestraInsuf.length} con muestra insuficiente (&lt;15%)</strong>, marcados con [!] en el reporte.</>

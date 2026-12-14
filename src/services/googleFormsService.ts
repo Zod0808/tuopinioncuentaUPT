@@ -1,5 +1,5 @@
 import { EvaluacionData } from '../types';
-import { calcularCalificacion, normalizarCarrera } from '../config/universityStructure';
+import { calcularCalificacion, normalizarCarrera, QUORUM_MINIMO_ENCUESTADOS } from '../config/universityStructure';
 
 export interface GoogleFormsStats {
   totalRespuestas: number;
@@ -14,7 +14,6 @@ export interface GoogleFormsResult {
   stats: GoogleFormsStats;
 }
 
-const QUORUM_MINIMO = 3;
 
 // AE → índices de preguntas (base 0 sobre las 10 preguntas Likert, Res. 245-2026)
 const AE_PREGUNTAS: Record<string, number[]> = {
@@ -115,7 +114,7 @@ export function procesarGoogleForms(rows: unknown[][], ciclo: string): GoogleFor
 
   grupos.forEach((g) => {
     const n = g.respuestas.length;
-    const esValido = n >= QUORUM_MINIMO;
+    const esValido = n >= QUORUM_MINIMO_ENCUESTADOS;
     if (esValido) validos++; else noValidos++;
 
     // Promedio por pregunta
