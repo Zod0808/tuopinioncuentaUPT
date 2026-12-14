@@ -312,10 +312,48 @@ export function normalizarEvaluacion<T extends {
   return { ...d, ciclo, nota, validez, calificacion };
 }
 
-export function normalizarEvaluaciones<T extends Parameters<typeof normalizarEvaluacion>[0]>(
+/**
+ * Clave de comparación de nombres de docente: sin tildes, sin comas, apóstrofos
+ * unificados y espacios colapsados. Google Forms trae "APELLIDOS NOMBRES" y la
+ * intranet "APELLIDOS, NOMBRES" (a veces con tildes distintas): sin esta clave el
+ * mismo docente se contaba dos veces y su promedio se partía en dos.
+ */
+export function claveDocente(nombre: string): string {
+  return nombre
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[´`’‘]/g, "'")
+    .replace(/,/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+/** Elige la forma a mostrar: con coma (formato intranet), luego con más tildes, luego la más frecuente. */
+function nombreCanonico(variantes: Map<string, number>): string {
+  const puntaje = (s: string) => (s.includes(',') ? 1000 : 0) + (s.normalize('NFD').length - s.length) * 10;
+  return [...variantes.entries()]
+    .sort((a, b) => puntaje(b[0]) - puntaje(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+}
+
+export function normalizarEvaluaciones<T extends Parameters<typeof normalizarEvaluacion>[0] & { docente: string }>(
   datos: T[], cicloPorDefecto?: string,
 ): T[] {
-  return datos.map(d => normalizarEvaluacion(d, cicloPorDefecto));
+  const filas = datos.map(d => normalizarEvaluacion(d, cicloPorDefecto));
+  // Unificar variantes de nombre del mismo docente entre fuentes
+  const variantes = new Map<string, Map<string, number>>();
+  for (const d of filas) {
+    const k = claveDocente(d.docente);
+    if (!k) continue;
+    if (!variantes.has(k)) variantes.set(k, new Map());
+    const m = variantes.get(k)!;
+    m.set(d.docente, (m.get(d.docente) ?? 0) + 1);
+  }
+  const canonico = new Map<string, string>();
+  variantes.forEach((m, k) => canonico.set(k, nombreCanonico(m)));
+  return filas.map(d => {
+    const nombre = canonico.get(claveDocente(d.docente));
+    return nombre && nombre !== d.docente ? { ...d, docente: nombre } : d;
+  });
 }
 
 export function clasificar2026(nota: number): Calificacion2026 {

@@ -21,7 +21,7 @@ import {
   loadPublicReport,
   getPublicCiclos,
 } from './services/supabaseService';
-import { getCicloFromDate, normalizarCarreras, normalizarEvaluaciones } from './config/universityStructure';
+import { getCicloFromDate, normalizarCarreras, normalizarEvaluaciones, claveDocente } from './config/universityStructure';
 import './App.css';
 
 const CICLO_DEFAULT = getCicloFromDate();
@@ -218,12 +218,15 @@ function App() {
   };
 
   const handleDataImport = async (newData: EvaluacionData[], ciclo: string) => {
-    // Upsert: los nuevos registros reemplazan a los existentes con mismo docente+curso
+    // Upsert: los nuevos registros reemplazan a los existentes con mismo
+    // docente+curso+sección. El nombre se compara con claveDocente para que
+    // "APELLIDOS NOMBRES" (Forms) y "APELLIDOS, NOMBRES" (intranet) coincidan,
+    // y la sección evita que una fila de Forms pise a una de intranet.
     const upsert = (existing: EvaluacionData[], incoming: EvaluacionData[]) => {
       const key = (d: EvaluacionData) =>
-        `${d.docente}||${d.curso}`.toLowerCase().trim();
+        `${claveDocente(d.docente)}||${d.curso}||${d.seccion}`.toLowerCase().trim();
       const incomingKeys = new Set(incoming.map(key));
-      return [...existing.filter(d => !incomingKeys.has(key(d))), ...incoming];
+      return normalizarEvaluaciones([...existing.filter(d => !incomingKeys.has(key(d))), ...incoming], ciclo);
     };
 
     if (ciclo !== cicloActual) {
