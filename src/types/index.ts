@@ -35,6 +35,13 @@ export interface EvaluacionData {
   encuestados: number;
   noEncuestados: number;
   validez: 'Válido' | 'No válido';
+  /**
+   * Fuente del registro. 'forms' marca las respuestas del Google Forms
+   * complementario de FACSA, que se fusionan con la fila de intranet del
+   * mismo docente+curso en vez de contarse como una sección aparte
+   * (ver `fusionarFuentesDocente`).
+   */
+  origen?: 'intranet' | 'forms';
 }
 
 export interface GraficoData {

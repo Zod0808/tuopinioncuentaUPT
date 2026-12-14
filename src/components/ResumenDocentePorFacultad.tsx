@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { EvaluacionData } from '../types';
 import { Building2, Users, BookOpen, Download } from 'lucide-react';
 import { generarPDFResumenDocente } from '../services/pdfService';
-import { esValidoParaReporte, getExclusionReason } from '../services/reportCalculations';
+import { esValidoParaReporte, getExclusionReason, fusionarFuentesDocente } from '../services/reportCalculations';
 import { calcularCalificacion, umbralParticipacionPorSeccion, Calificacion } from '../config/universityStructure';
 
 interface ResumenDocentePorFacultadProps {
@@ -66,7 +66,7 @@ export default function ResumenDocentePorFacultad({ datos, cicloActual = '' }: R
   const facultades = [...new Set(datos.map(d => d.facultad))].sort();
 
   const resumenesPorFacultad: FacultadResumen[] = facultades.map(facultad => {
-    const datosFacultad = datos.filter(d => d.facultad === facultad);
+    const datosFacultad = fusionarFuentesDocente(datos.filter(d => d.facultad === facultad));
 
     // Solo registros válidos para calcular promedios
     const docentesMap = new Map<string, EvaluacionData[]>();
@@ -124,7 +124,7 @@ export default function ResumenDocentePorFacultad({ datos, cicloActual = '' }: R
   const handleExportarPDF = async (modo: 'curso' | 'docente') => {
     try {
       const resumenesParaPDF = facultadesAMostrar.map(resumen => {
-        const datosFacultad = datos.filter(d => d.facultad === resumen.facultad);
+        const datosFacultad = fusionarFuentesDocente(datos.filter(d => d.facultad === resumen.facultad));
         const datosFacultadOrdenados = [...datosFacultad].sort((a, b) => a.docente.localeCompare(b.docente));
         return {
           nombre: resumen.facultad,
@@ -180,7 +180,7 @@ export default function ResumenDocentePorFacultad({ datos, cicloActual = '' }: R
       </div>
 
       {facultadesAMostrar.map((resumen) => {
-        const datosFacultad = datos.filter(d => d.facultad === resumen.facultad);
+        const datosFacultad = fusionarFuentesDocente(datos.filter(d => d.facultad === resumen.facultad));
         const datosFacultadOrdenados = [...datosFacultad].sort((a, b) => a.docente.localeCompare(b.docente));
 
         return (

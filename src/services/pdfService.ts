@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
 import { ReporteData, EvaluacionData } from '../types';
 import { ResultadosIA } from '../ai/types';
+import { fusionarFuentesDocente } from './reportCalculations';
 
 export async function generarPDF(reporte: ReporteData, graficosElements: HTMLElement[]): Promise<void> {
   const doc = new jsPDF('p', 'mm', 'a4');
@@ -622,8 +623,9 @@ export async function generarPDFResumenDocenteFacultadBlob(
   ciclo: string,
   modo: 'curso' | 'docente' = 'curso'
 ): Promise<{ blob: Blob; filename: string }> {
+  const datosFusionados = fusionarFuentesDocente(datos);
   const docentesMap = new Map<string, EvaluacionData[]>();
-  datos.filter(d => {
+  datosFusionados.filter(d => {
     if (d.validez !== 'Válido') return false;
     if (d.encuestados === 0 || d.nota === 0) return false;
     const total = d.encuestados + d.noEncuestados;
@@ -639,9 +641,9 @@ export async function generarPDFResumenDocenteFacultadBlob(
   }).sort((a, b) => a.docente.localeCompare(b.docente));
   const promedioGeneral = docentes.length > 0
     ? docentes.reduce((s, d) => s + d.promedioNota, 0) / docentes.length : 0;
-  const todosNombresDocs = [...new Set(datos.map(d => d.docente))];
+  const todosNombresDocs = [...new Set(datosFusionados.map(d => d.docente))];
   const docentesExcluidos = todosNombresDocs.filter(doc => !docentesMap.has(doc)).map(doc => {
-    const cursos = datos.filter(d => d.docente === doc);
+    const cursos = datosFusionados.filter(d => d.docente === doc);
     const razones = new Set(cursos.map(d => {
       if (d.validez !== 'Válido') return 'no_valido';
       if (d.encuestados === 0 || d.nota === 0) return 'sin_datos';
@@ -656,14 +658,14 @@ export async function generarPDFResumenDocenteFacultadBlob(
       motivo = 'Combinación: cursos sin datos y/o secciones con baja participación';
     return { docente: doc, cantidadCursos: cursos.length, motivo };
   }).sort((a, b) => a.docente.localeCompare(b.docente));
-  const datosDetalle = [...datos].sort((a, b) => a.docente.localeCompare(b.docente));
+  const datosDetalle = [...datosFusionados].sort((a, b) => a.docente.localeCompare(b.docente));
   const promediosPorDocente = new Map(docentes.map(d => [d.docente, d.promedioNota]));
   const resumen: ResumenData = {
     nombre: facultadCod,
     docentes,
     docentesExcluidos,
     totalDocentes: docentes.length,
-    totalCursos: datos.length,
+    totalCursos: datosFusionados.length,
     promedioGeneral,
     datosDetalle,
     promediosPorDocente,

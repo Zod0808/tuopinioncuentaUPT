@@ -141,6 +141,7 @@ export function procesarGoogleForms(rows: unknown[][], ciclo: string): GoogleFor
       encuestados: n,
       noEncuestados: 0,
       validez: esValido ? 'Válido' : 'No válido',
+      origen: 'forms',
     });
   });
 

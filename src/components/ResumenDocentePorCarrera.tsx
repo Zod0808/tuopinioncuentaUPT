@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { EvaluacionData } from '../types';
 import { GraduationCap, Users, BookOpen, Download } from 'lucide-react';
 import { generarPDFResumenDocente } from '../services/pdfService';
-import { esValidoParaReporte, getExclusionReason } from '../services/reportCalculations';
+import { esValidoParaReporte, getExclusionReason, fusionarFuentesDocente } from '../services/reportCalculations';
 import { calcularCalificacion, umbralParticipacionPorSeccion, Calificacion } from '../config/universityStructure';
 
 interface ResumenDocentePorCarreraProps {
@@ -66,7 +66,7 @@ export default function ResumenDocentePorCarrera({ datos, cicloActual = '' }: Re
   const carreras = [...new Set(datos.map(d => d.carreraProfesional))].sort();
 
   const resumenesPorCarrera: CarreraResumen[] = carreras.map(carrera => {
-    const datosCarrera = datos.filter(d => d.carreraProfesional === carrera);
+    const datosCarrera = fusionarFuentesDocente(datos.filter(d => d.carreraProfesional === carrera));
 
     // Solo registros válidos para calcular promedios
     const docentesMap = new Map<string, EvaluacionData[]>();
@@ -124,7 +124,7 @@ export default function ResumenDocentePorCarrera({ datos, cicloActual = '' }: Re
   const handleExportarPDF = async (modo: 'curso' | 'docente') => {
     try {
       const resumenesParaPDF = carrerasAMostrar.map(resumen => {
-        const datosCarrera = datos.filter(d => d.carreraProfesional === resumen.carrera);
+        const datosCarrera = fusionarFuentesDocente(datos.filter(d => d.carreraProfesional === resumen.carrera));
         const datosCarreraOrdenados = [...datosCarrera].sort((a, b) => a.docente.localeCompare(b.docente));
         const cursosNoValidos = datosCarrera
           .filter(d => getExclusionReason(d) === 'baja_participacion')
@@ -185,7 +185,7 @@ export default function ResumenDocentePorCarrera({ datos, cicloActual = '' }: Re
       </div>
 
       {carrerasAMostrar.map((resumen) => {
-        const datosCarrera = datos.filter(d => d.carreraProfesional === resumen.carrera);
+        const datosCarrera = fusionarFuentesDocente(datos.filter(d => d.carreraProfesional === resumen.carrera));
         const datosCarreraOrdenados = [...datosCarrera].sort((a, b) => a.docente.localeCompare(b.docente));
 
         return (

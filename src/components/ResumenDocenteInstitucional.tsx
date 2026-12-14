@@ -1,7 +1,7 @@
 import { EvaluacionData } from '../types';
 import { Building2, Users, BookOpen, Download } from 'lucide-react';
 import { generarPDFResumenDocente } from '../services/pdfService';
-import { esValidoParaReporte, getExclusionReason } from '../services/reportCalculations';
+import { esValidoParaReporte, getExclusionReason, fusionarFuentesDocente } from '../services/reportCalculations';
 import { calcularCalificacion, umbralParticipacionPorSeccion, Calificacion } from '../config/universityStructure';
 
 interface ResumenDocenteInstitucionalProps {
@@ -42,9 +42,11 @@ export default function ResumenDocenteInstitucional({ datos }: ResumenDocenteIns
     );
   }
 
+  const datosFusionados = fusionarFuentesDocente(datos);
+
   // Agrupar por docente usando solo registros válidos para los promedios
   const docentesMap = new Map<string, EvaluacionData[]>();
-  datos.filter(esValidoParaReporte).forEach(dato => {
+  datosFusionados.filter(esValidoParaReporte).forEach(dato => {
     const docente = dato.docente;
     if (!docentesMap.has(docente)) {
       docentesMap.set(docente, []);
@@ -79,11 +81,11 @@ export default function ResumenDocenteInstitucional({ datos }: ResumenDocenteIns
   docentesResumen.sort((a, b) => a.docente.localeCompare(b.docente));
 
   // Docentes cuyos cursos todos fueron excluidos
-  const todosDocentes = [...new Set(datos.map(d => d.docente))];
+  const todosDocentes = [...new Set(datosFusionados.map(d => d.docente))];
   const docentesExcluidos = todosDocentes
     .filter(doc => !docentesMap.has(doc))
     .map(doc => {
-      const cursos = datos.filter(d => d.docente === doc);
+      const cursos = datosFusionados.filter(d => d.docente === doc);
       const razones = new Set(cursos.map(c => getExclusionReason(c)));
       let motivo: string;
       if (razones.has('sin_datos') && !razones.has('baja_participacion')) {
@@ -99,7 +101,7 @@ export default function ResumenDocenteInstitucional({ datos }: ResumenDocenteIns
 
   // Calcular totales institucionales
   const totalDocentes = docentesResumen.length;
-  const totalCursos = datos.length;
+  const totalCursos = datosFusionados.length;
   const promedioGeneral = docentesResumen.reduce((sum, d) => sum + d.promedioNota, 0) / totalDocentes;
 
   // Crear un mapa de promedios por docente para usar en la segunda tabla
@@ -109,7 +111,7 @@ export default function ResumenDocenteInstitucional({ datos }: ResumenDocenteIns
   });
 
   // Ordenar todos los datos alfabéticamente por docente
-  const datosOrdenados = [...datos].sort((a, b) => a.docente.localeCompare(b.docente));
+  const datosOrdenados = [...datosFusionados].sort((a, b) => a.docente.localeCompare(b.docente));
 
   const handleExportarPDF = async () => {
     try {

@@ -143,6 +143,65 @@ export function esValidoParaReporte(r: EvaluacionData): boolean {
   return getExclusionReason(r) === null;
 }
 
+/**
+ * Fusiona, por docente+curso, la fila de intranet con la del Google Forms
+ * complementario de FACSA (antes de filtrar por validez: una fila de Forms
+ * con menos del quórum por sí sola sí debe contar si, sumada a la de
+ * intranet, lo alcanza). El AE de cada aspecto se promedia ponderado por
+ * encuestados y la nota se recalcula desde esos AE ya fusionados — así el
+ * promedio del docente no cuenta la misma sección dos veces.
+ * Grupos sin ninguna fila 'forms' quedan intactos (no afecta secciones
+ * reales distintas de un mismo curso en otras facultades).
+ */
+export function fusionarFuentesDocente(datos: EvaluacionData[]): EvaluacionData[] {
+  const porDocente = new Map<string, EvaluacionData[]>();
+  datos.forEach(d => {
+    // La clave incluye la carrera: un mismo curso compartido entre carreras de FACSA
+    // (p. ej. METODOLOGÍA DE LA INVESTIGACIÓN) no debe fusionarse entre carreras distintas.
+    const k = `${d.carreraProfesional}||${d.docente}`;
+    if (!porDocente.has(k)) porDocente.set(k, []);
+    porDocente.get(k)!.push(d);
+  });
+
+  const fusionarGrupo = (grupo: EvaluacionData[]): EvaluacionData => {
+    const totalEncuestados = grupo.reduce((s, g) => s + g.encuestados, 0);
+    const promedioPonderado = (k: 'ae01' | 'ae02' | 'ae03' | 'ae04') =>
+      totalEncuestados > 0
+        ? Math.round((grupo.reduce((s, g) => s + g[k] * g.encuestados, 0) / totalEncuestados) * 100) / 100
+        : 0;
+    const ae01 = promedioPonderado('ae01');
+    const ae02 = promedioPonderado('ae02');
+    const ae03 = promedioPonderado('ae03');
+    const ae04 = promedioPonderado('ae04');
+    const nota = Math.round(((ae01 + ae02 + ae03 + ae04) / 4) * 100) / 100;
+    const base = grupo.reduce((a, b) => (a.encuestados >= b.encuestados ? a : b));
+    const noEncuestados = grupo.reduce((s, g) => s + g.noEncuestados, 0);
+    const validez: EvaluacionData['validez'] = totalEncuestados >= QUORUM_MINIMO_ENCUESTADOS ? 'Válido' : 'No válido';
+    return {
+      ...base, ae01, ae02, ae03, ae04, nota, encuestados: totalEncuestados, noEncuestados, validez,
+      calificacion: nota > 0 ? calcularCalificacion(nota, base.ciclo) : base.calificacion,
+    };
+  };
+
+  const resultado: EvaluacionData[] = [];
+  porDocente.forEach(cursosDocente => {
+    const porCurso = new Map<string, EvaluacionData[]>();
+    cursosDocente.forEach(d => {
+      const k = normalizeStr(d.curso);
+      if (!porCurso.has(k)) porCurso.set(k, []);
+      porCurso.get(k)!.push(d);
+    });
+    porCurso.forEach(grupo => {
+      if (grupo.length > 1 && grupo.some(g => g.origen === 'forms')) {
+        resultado.push(fusionarGrupo(grupo));
+      } else {
+        resultado.push(...grupo);
+      }
+    });
+  });
+  return resultado;
+}
+
 /** Display label and CSS class for a record's calificacion — overrides stored value for edge cases. */
 export function resolverCalDisplay(r: EvaluacionData): { label: string; cssClass: string } {
   if (r.encuestados === 0) return { label: 'Sin Datos', cssClass: 'sin-datos' };
