@@ -39,3 +39,4 @@ supabase_setup.sql
 graphify-out/
 temp_img/
 data/google_forms/
+data/forms/
