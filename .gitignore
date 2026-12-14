@@ -40,3 +40,7 @@ graphify-out/
 temp_img/
 data/google_forms/
 data/forms/
+
+# Local AI tooling config
+.claude/
+.serena/
