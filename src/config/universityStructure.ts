@@ -290,7 +290,7 @@ const TOLERANCIA_NOTA_AE = 0.05;
  *    promedio de sus propios AE; se recalcula desde los AE.
  *  - Validez: secciones con menos de `QUORUM_MINIMO_ENCUESTADOS` encuestados
  *    pasan a "No válido" (antes Google Forms las validaba desde 3).
- *  - Ciclo: si falta, se asigna el del conjunto para que la calificación use
+ *  - Ciclo: se usa el del conjunto (si se indica) para que la calificación use
  *    la escala correcta (evita etiquetas legacy como "Bueno" en 2026-II).
  *  - Calificación: se recalcula con la nota y el ciclo resultantes.
  */
@@ -298,7 +298,10 @@ export function normalizarEvaluacion<T extends {
   ciclo?: string; nota: number; ae01: number; ae02: number; ae03: number; ae04: number;
   encuestados: number; validez: 'Válido' | 'No válido'; calificacion: Calificacion;
 }>(d: T, cicloPorDefecto?: string): T {
-  const ciclo = d.ciclo || cicloPorDefecto;
+  // Los datos se guardan por ciclo: el ciclo del conjunto manda sobre el del
+  // registro (hay filas de intranet 2026-II importadas con un ciclo anterior,
+  // que salían con la escala legacy "Destacado/Bueno").
+  const ciclo = cicloPorDefecto || d.ciclo;
   let nota = d.nota;
   const tieneAE = d.ae01 > 0 && d.ae02 > 0 && d.ae03 > 0 && d.ae04 > 0;
   if (tieneAE) {
@@ -354,6 +357,21 @@ export function normalizarEvaluaciones<T extends Parameters<typeof normalizarEva
     const nombre = canonico.get(claveDocente(d.docente));
     return nombre && nombre !== d.docente ? { ...d, docente: nombre } : d;
   });
+}
+
+/**
+ * Sección insatisfactoria según el reglamento del ciclo:
+ *  - Res. 245-2026 (≥ 2026-II): nota < 12.00 (Insatisfactorio + Muy insatisfactorio).
+ *  - Res. 200-2019 (≤ 2026-I): nota ≤ 10.9.
+ */
+export function esNotaInsatisfactoria(nota: number, ciclo: string = PERIODO_ACADEMICO): boolean {
+  if (nota <= 0) return false;
+  return esNuevoReglamento(ciclo) ? nota < 12.0 : nota <= 10.9;
+}
+
+/** Texto del umbral de insatisfactorio para mostrar en reportes. */
+export function textoUmbralInsatisfactorio(ciclo: string = PERIODO_ACADEMICO): string {
+  return esNuevoReglamento(ciclo) ? 'nota < 12.00' : 'nota ≤ 10.9';
 }
 
 export function clasificar2026(nota: number): Calificacion2026 {
