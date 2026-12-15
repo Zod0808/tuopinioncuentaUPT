@@ -359,6 +359,21 @@ export function normalizarEvaluaciones<T extends Parameters<typeof normalizarEva
   });
 }
 
+/**
+ * Sección insatisfactoria según el reglamento del ciclo:
+ *  - Res. 245-2026 (≥ 2026-II): nota < 12.00 (Insatisfactorio + Muy insatisfactorio).
+ *  - Res. 200-2019 (≤ 2026-I): nota ≤ 10.9.
+ */
+export function esNotaInsatisfactoria(nota: number, ciclo: string = PERIODO_ACADEMICO): boolean {
+  if (nota <= 0) return false;
+  return esNuevoReglamento(ciclo) ? nota < 12.0 : nota <= 10.9;
+}
+
+/** Texto del umbral de insatisfactorio para mostrar en reportes. */
+export function textoUmbralInsatisfactorio(ciclo: string = PERIODO_ACADEMICO): string {
+  return esNuevoReglamento(ciclo) ? 'nota < 12.00' : 'nota ≤ 10.9';
+}
+
 export function clasificar2026(nota: number): Calificacion2026 {
   if (nota >= 18.0) return 'EXCELENTE';
   if (nota >= 15.0) return 'MUY_SATISFACTORIO';

@@ -679,7 +679,7 @@ export async function generarPDFResumenDocenteFacultadBlob(
 // Módulo de Exportación por Facultad — Reportes I–VI (todas las facultades)
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { calcularCalificacion, Calificacion, esNuevoReglamento, ESCALA_CALIFICACION, ESCALA_CALIFICACION_LEGACY, CALIFICACIONES_2026, CALIFICACIONES_LEGACY, FACULTADES, ASPECTOS_EVALUADOS, PERIODO_ACADEMICO, umbralParticipacionPorSeccion, QUORUM_MINIMO_ENCUESTADOS } from '../config/universityStructure';
+import { calcularCalificacion, Calificacion, esNuevoReglamento, ESCALA_CALIFICACION, ESCALA_CALIFICACION_LEGACY, CALIFICACIONES_2026, CALIFICACIONES_LEGACY, FACULTADES, ASPECTOS_EVALUADOS, PERIODO_ACADEMICO, umbralParticipacionPorSeccion, QUORUM_MINIMO_ENCUESTADOS, esNotaInsatisfactoria } from '../config/universityStructure';
 
 const AZUL_UPT: [number, number, number] = [22, 40, 92];
 const ROJO_INSATISFACTORIO: [number, number, number] = [197, 48, 48];
@@ -909,7 +909,8 @@ async function _buildReporteI(
   });
   const nDocentesI = new Set(filtrados.map(d => d.docente)).size;
   const promedioGenI = validosKpiI.length ? avg(validosKpiI.map(d => d.nota)) : 0;
-  const nInsatisfI = validosKpiI.filter(d => d.nota <= 10.9).length;
+  const cicloI = cicloDeDatos(datos);
+  const nInsatisfI = validosKpiI.filter(d => esNotaInsatisfactoria(d.nota, cicloI)).length;
 
   const doc = new jsPDF('l', 'mm', 'a4');
   const margin = 12;
@@ -993,9 +994,10 @@ async function _buildReporteII(
   facultad: string,
   carrera: string
 ): Promise<{ doc: jsPDF; filename: string } | null> {
+  const cicloII = cicloDeDatos(datos);
   const baseInsatisf = filtrarPorFacultad(datos, facultad, carrera, '')
     .filter(d => {
-      if (d.nota <= 0 || d.nota > 10.9 || d.validez !== 'Válido' || d.encuestados === 0) return false;
+      if (!esNotaInsatisfactoria(d.nota, cicloII) || d.validez !== 'Válido' || d.encuestados === 0) return false;
       const total = d.encuestados + d.noEncuestados;
       return total === 0 || d.encuestados / total >= umbralParticipacionPorSeccion(total);
     })
@@ -1195,34 +1197,29 @@ async function _buildReporteIV(
   let y = cabeceraReporte(doc, facultad, 'Reporte IV: Distribución Porcentual del Juicio de Valor', '', cicloDeDatos(datos));
   const pw = doc.internal.pageSize.getWidth();
 
+  // Columnas según el reglamento del ciclo: 5 niveles de la Res. 245-2026
+  // desde 2026-II; 4 niveles legacy (Res. 200-2019) para ciclos anteriores.
+  const cicloIV = cicloDeDatos(datos);
+  const niveles: Calificacion[] = esNuevoReglamento(cicloIV) ? CALIFICACIONES_2026 : CALIFICACIONES_LEGACY;
+  const encabezadosNivel = niveles.map(n => (esNuevoReglamento(cicloIV) ? ESCALA_CALIFICACION[n as keyof typeof ESCALA_CALIFICACION] : ESCALA_CALIFICACION_LEGACY[n as keyof typeof ESCALA_CALIFICACION_LEGACY]).etiqueta);
   const body = carreras.map(c => {
     const regs = filtrados.filter(d => d.carreraProfesional === c);
     const total = regs.length;
-    // Para preservar el formato legacy del PDF (4 columnas: Destacado/Bueno/
-    // Aceptable/Insatisfactorio), usamos rangos de nota en vez de nombres de
-    // nivel. Así, datos de ambos reglamentos caen consistentemente en las
-    // mismas 4 columnas visuales.
-    const pRango = (min: number, max: number) => {
-      const n = regs.filter(d => d.nota >= min && d.nota <= max).length;
+    const pNivel = (nivel: Calificacion) => {
+      const n = regs.filter(d => calcularCalificacion(d.nota, cicloIV) === nivel).length;
       return total > 0 ? `${(n / total * 100).toFixed(1)}% (${n})` : '—';
     };
-    return [
-      c, total.toString(),
-      pRango(17.1, 20.0),  // Destacado / Excelente+DestacadoSuperior
-      pRango(15.0, 17.09), // Bueno / Muy Satisfactorio
-      pRango(11.0, 14.99), // Aceptable / Satisfactorio-mitad
-      pRango(0, 10.99),    // Insatisfactorio
-    ];
+    return [c, total.toString(), ...niveles.map(pNivel)];
   });
 
   autoTable(doc, {
     startY: y,
-    head: [['Carrera Profesional', 'Secc. Calificadas', 'Destacado', 'Bueno', 'Aceptable', 'Insatisfactorio']],
+    head: [['Carrera Profesional', 'Secc. Calificadas', ...encabezadosNivel]],
     body,
     styles: { fontSize: 8.5, cellPadding: 3 },
     headStyles: { fillColor: AZUL_UPT, textColor: [255, 255, 255] },
     margin: { left: margin, right: margin },
-    columnStyles: { 0: { cellWidth: 80 }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' } },
+    columnStyles: { 0: { cellWidth: 80 }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' } },
   });
   y = (doc as any).lastAutoTable.finalY + 10;
 

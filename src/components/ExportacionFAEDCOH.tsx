@@ -5,7 +5,7 @@ import {
 } from 'chart.js';
 import { Download, FileSpreadsheet, FileText, Filter, AlertTriangle } from 'lucide-react';
 import { EvaluacionData } from '../types';
-import { calcularCalificacion, FACULTADES, ORDEN_FACULTADES, umbralParticipacionPorSeccion, esNuevoReglamento, PERIODO_ACADEMICO, QUORUM_MINIMO_ENCUESTADOS } from '../config/universityStructure';
+import { calcularCalificacion, FACULTADES, ORDEN_FACULTADES, umbralParticipacionPorSeccion, esNuevoReglamento, PERIODO_ACADEMICO, QUORUM_MINIMO_ENCUESTADOS, esNotaInsatisfactoria, textoUmbralInsatisfactorio } from '../config/universityStructure';
 import { esValidoParaReporte } from '../services/reportCalculations';
 import {
   exportarReporteI, exportarReporteII, exportarReporteIII,
@@ -34,7 +34,7 @@ type Formato = 'pdf' | 'excel';
 const REPORTES: { id: TipoReporte; titulo: string; desc: string; esMaestra?: boolean }[] = [
   { id: 'BD',  titulo: 'Base de Datos',  desc: 'Tabla maestra — todas las facultades, todos los campos, lista para automatización por filtro de facultad', esMaestra: true },
   { id: 'I',   titulo: 'Reporte I',   desc: 'Evaluación General por Docente (tabla completa)' },
-  { id: 'II',  titulo: 'Reporte II',  desc: 'Docentes Insatisfactorios — nota ≤ 10.9 y válidos' },
+  { id: 'II',  titulo: 'Reporte II',  desc: 'Docentes Insatisfactorios — nota < 12.00 (2026-II en adelante; ≤ 10.9 antes) y válidos' },
   { id: 'III', titulo: 'Reporte III', desc: 'Promedios AE-01 a AE-04 por Carrera (con gráfico)' },
   { id: 'IV',  titulo: 'Reporte IV',  desc: 'Distribución % Juicio de Valor por Carrera (con gráfico)' },
   { id: 'V',   titulo: 'Reporte V',   desc: 'Estudiantes Encuestados vs Matriculados (con gráfico)' },
@@ -113,7 +113,7 @@ export default function ExportacionReportes({ datos, cicloActual }: Props) {
     const promedioGeneral = validos.length
       ? validos.reduce((s, d) => s + d.nota, 0) / validos.length
       : 0;
-    const nInsatisfactorios = validos.filter(d => d.nota <= 10.9).length;
+    const nInsatisfactorios = validos.filter(d => esNotaInsatisfactoria(d.nota, cicloInferido)).length;
     const nBajaParticipacion = base.filter(d => {
       const t = d.encuestados + d.noEncuestados;
       return t > 0 && d.encuestados / t < umbralParticipacionPorSeccion(t);
@@ -446,7 +446,7 @@ export default function ExportacionReportes({ datos, cicloActual }: Props) {
 
       {/* ── Alerta Reporte II ── */}
       {reporteActivo === 'II' && (() => {
-        const insatisfactorios = base.filter(d => esValidoParaReporte(d) && d.nota <= 10.9);
+        const insatisfactorios = base.filter(d => esValidoParaReporte(d) && esNotaInsatisfactoria(d.nota, cicloInferido));
         const conQuorum = insatisfactorios.filter(d => d.encuestados >= QUORUM_MINIMO_ENCUESTADOS);
         const sinQuorum = insatisfactorios.filter(d => d.encuestados < QUORUM_MINIMO_ENCUESTADOS);
         const muestraInsuf = conQuorum.filter(d => {
@@ -457,7 +457,7 @@ export default function ExportacionReportes({ datos, cicloActual }: Props) {
           <div className="exportacion-alerta">
             <AlertTriangle size={16} color="#c53030" />
             <span>
-              Filtra secciones con <strong>nota ≤ 10.9</strong>, <strong>validez = Válido</strong> y <strong>encuestados &gt; 0</strong>.
+              Filtra secciones con <strong>{textoUmbralInsatisfactorio(cicloInferido)}</strong>, <strong>validez = Válido</strong> y <strong>encuestados &gt; 0</strong>.
               Detectados: <strong>{conQuorum.length}</strong> registro(s) con quórum mínimo (n≥{QUORUM_MINIMO_ENCUESTADOS}).
               {sinQuorum.length > 0 && (
                 <> — <strong style={{ color: '#6B21A8' }}>{sinQuorum.length} excluidas por sub-quórum (&lt;{QUORUM_MINIMO_ENCUESTADOS} encuestados)</strong>: sin representatividad estadística, en hoja separada.</>

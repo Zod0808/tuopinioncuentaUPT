@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 import { EvaluacionData } from '../types';
-import { calcularCalificacion, FACULTADES, ASPECTOS_EVALUADOS, PERIODO_ACADEMICO, ORDEN_FACULTADES, umbralParticipacionPorSeccion, QUORUM_MINIMO_ENCUESTADOS, escalaMetadata, Calificacion } from '../config/universityStructure';
+import { calcularCalificacion, FACULTADES, ASPECTOS_EVALUADOS, PERIODO_ACADEMICO, ORDEN_FACULTADES, umbralParticipacionPorSeccion, QUORUM_MINIMO_ENCUESTADOS, escalaMetadata, Calificacion, esNotaInsatisfactoria } from '../config/universityStructure';
 
 /**
  * Etiqueta legible por calificación. Resuelve ambas escalas (2026 y legacy):
@@ -312,7 +312,7 @@ export function exportarReporteI(datos: EvaluacionData[], facultad: string, carr
   const validosKpi = filtrados.filter(esValidoParaCalculo);
   const nDocentes = new Set(filtrados.map(d => d.docente)).size;
   const promedioGen = avg(validosKpi.map(d => d.nota));
-  const nInsatisf = validosKpi.filter(d => d.nota <= 10.9).length;
+  const nInsatisf = validosKpi.filter(d => esNotaInsatisfactoria(d.nota, d.ciclo)).length;
   const kpis: KpiItem[] = [
     { label: 'Total Docentes Evaluados', valor: nDocentes, bgRGB: '16285C' },
     { label: 'Promedio General de la Facultad', valor: validosKpi.length > 0 ? promedioGen.toFixed(2) : '—', bgRGB: kpiPromedioColor(promedioGen) },
@@ -382,7 +382,7 @@ export function exportarReporteI(datos: EvaluacionData[], facultad: string, carr
 
 export function exportarReporteII(datos: EvaluacionData[], facultad: string, carrera: string, docente: string): void {
   const base = filtrarPorAmbito(datos, facultad, carrera, docente)
-    .filter(d => esValidoParaCalculo(d) && d.nota <= 10.9)
+    .filter(d => esValidoParaCalculo(d) && esNotaInsatisfactoria(d.nota, d.ciclo))
     .sort((a, b) => a.carreraProfesional.localeCompare(b.carreraProfesional) || a.nota - b.nota);
 
   // Separar registros con quórum estadístico mínimo de los que no lo tienen
